@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { parseArgs } from 'node:util';
-import { pathToFileURL } from 'node:url';
+import { isEntrypoint } from './is-entrypoint.mjs';
 
 const digest = /^[a-f0-9]{64}$/i;
 const reserved = /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]|conin\$|conout\$)(\.|$)/i;
@@ -90,7 +90,7 @@ export function planBatch(source, destination, base, mode = 'reconcile') {
   return { app: source.app, scope: source.scope, mode, transferBytes, reusedBytes, ...actions };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isEntrypoint(import.meta.url)) {
   try {
     const { values } = parseArgs({ options: {
       source: { type: 'string' }, destination: { type: 'string' }, base: { type: 'string' }, mode: { type: 'string' }, summary: { type: 'boolean' },

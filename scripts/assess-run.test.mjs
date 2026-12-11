@@ -3,6 +3,8 @@ import test from 'node:test';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { digest, inspectRun } from './assess-run.mjs';
 
 async function fixture(t) {
@@ -103,4 +105,20 @@ test('یک تصمیم بیرونی دو آزمون مستقلِ حل‌نشده 
   f.state.next.operation={kind:'decision',action:'انتخاب حساب آزمایش',owner:'مالک',tried:'ورود مجاز بررسی شد'};
   await f.write('state',f.state);
   await assert.rejects(inspectRun(f.dir,f.state.scope),/چند مانع/);
+});
+
+test('هر سه فرمان از پوشهٔ پیوندی نتیجهٔ واقعی و کد خروج می‌دهند',async t=>{
+  const f=await fixture(t);
+  await f.check();
+  const alias=path.join(f.dir,'installed-scripts');
+  await fs.symlink(fileURLToPath(new URL('.',import.meta.url)),alias,process.platform==='win32'?'junction':'dir');
+  const cli=(name,args)=>spawnSync(process.execPath,[path.join(alias,name+'.mjs'),...args],{encoding:'utf8'});
+  const result=cli('assess-run',['--dir',f.dir,'--scope-sha256',f.pin]);
+  assert.equal(result.status,3,result.stderr);
+  assert.equal(JSON.parse(result.stdout).outcome,'continue');
+  for(const name of ['plan-batch','inventory']){
+    const invalid=cli(name,['--invalid-input']);
+    assert.equal(invalid.status,1);
+    assert.ok(invalid.stderr.trim());
+  }
 });

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { pathToFileURL } from 'node:url';
+import { isEntrypoint } from './is-entrypoint.mjs';
 import { validatePath } from './plan-batch.mjs';
 
 const decode = bytes => JSON.parse(bytes.toString('utf8').replace(/^\uFEFF/, ''));
@@ -96,7 +96,7 @@ export async function inventory(scopeBytes, locations, { requireAll = false, exa
   return {version:1, app:spec.app, scope:createHash('sha256').update(scopeBytes).digest('hex'), complete:true, entries};
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isEntrypoint(import.meta.url)) {
   try {
     const { values } = parseArgs({options:{scope:{type:'string'},locations:{type:'string'},out:{type:'string'},'require-all':{type:'boolean'},exact:{type:'boolean'},'check-pins':{type:'boolean'}}});
     const result = await inventory(await fs.readFile(values.scope),decode(await fs.readFile(values.locations)),

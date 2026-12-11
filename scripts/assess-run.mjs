@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
-import { pathToFileURL } from 'node:url';
+import { isEntrypoint } from './is-entrypoint.mjs';
 
 const roles = ['coverage', 'recovery', 'operation'];
 const idPattern = /^[a-z][a-z0-9-]{0,79}$/;
@@ -122,7 +122,7 @@ export async function inspectRun(folder, scopeHash) {
     work: work.map(gap => ({ ...gap, action: next[gap.check]?.action })), external, pendingReviews };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isEntrypoint(import.meta.url)) {
   try {
     const { values } = parseArgs({options: { dir: {type:'string'}, 'scope-sha256': {type:'string'} }});
     const result = await inspectRun(values.dir, values['scope-sha256']);
