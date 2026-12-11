@@ -18,6 +18,12 @@ test('فهرست مستقل دو میزبان، اختلاف و عضو خارج 
     await fs.writeFile(path.join(src,'original'),'sample');
     const a = await inventory(scope,locations(src,'original'),{exact:true});
     assert.equal(a.entries[0].sha256,createHash('sha256').update('sample').digest('hex'));
+    const spec = JSON.parse(scope);
+    await assert.rejects(inventory(scope,locations(src,'original'),{checkPins:true}));
+    spec.entries[0].expectedSha256 = createHash('sha256').update('other!').digest('hex');
+    await assert.rejects(inventory(Buffer.from(JSON.stringify(spec)),locations(src,'original'),{checkPins:true}));
+    spec.entries[0].expectedSha256 = a.entries[0].sha256;
+    await inventory(Buffer.from(JSON.stringify(spec)),locations(src,'original'),{checkPins:true,exact:true});
     assert.equal((await inventory(scope,locations(dst,'copy'))).entries.length,1);
     await assert.rejects(inventory(scope,locations(dst,'copy'),{requireAll:true}));
     await fs.copyFile(path.join(src,'original'),path.join(dst,'copy'));

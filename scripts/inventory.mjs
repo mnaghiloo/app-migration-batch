@@ -52,7 +52,7 @@ async function observe(root, relative, kind) {
   return { kind: 'dir' };
 }
 
-export async function inventory(scopeBytes, locations, { requireAll = false, exact = false } = {}) {
+export async function inventory(scopeBytes, locations, { requireAll = false, exact = false, checkPins = false } = {}) {
   const spec = decode(scopeBytes);
   if (!/^[a-z0-9][a-z0-9_-]*$/.test(spec.app) || !Array.isArray(spec.entries) || !spec.entries.length)
     throw Error('فهرست دامنه نامعتبر است.');
@@ -74,9 +74,13 @@ export async function inventory(scopeBytes, locations, { requireAll = false, exa
       if (parent === path.dirname(parent)) throw Error('مسیر بیرون از ریشه است.');
       parents.add(parent);
     }
+    if (checkPins && e.kind === 'file' && (typeof e.expectedSha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(e.expectedSha256)))
+      throw Error('اثر انگشت مرجع برای این نسخه موجود نیست.');
     const row = await observe(roots.get(alias),relative,e.kind);
+    if (checkPins && row?.kind === 'file' && row.sha256 !== e.expectedSha256.toLowerCase())
+      throw Error('محتوا با نسخهٔ مرجع انتخاب‌شده متفاوت است.');
     if (row) entries.push({path:e.path,...row});
-    else if (requireAll || exact) throw Error('عضو مورد انتظار در ریشهٔ معتبر موجود نیست.');
+    else if (requireAll || exact || checkPins) throw Error('عضو مورد انتظار در ریشهٔ معتبر موجود نیست.');
   }
   if (Object.keys(locations.roots).length !== roots.size || Object.keys(overrides).length !== usedOverrides.size)
     throw Error('نگاشت ریشه یا مسیر خارج از فهرست مجاز است.');
@@ -94,9 +98,9 @@ export async function inventory(scopeBytes, locations, { requireAll = false, exa
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    const { values } = parseArgs({options:{scope:{type:'string'},locations:{type:'string'},out:{type:'string'},'require-all':{type:'boolean'},exact:{type:'boolean'}}});
+    const { values } = parseArgs({options:{scope:{type:'string'},locations:{type:'string'},out:{type:'string'},'require-all':{type:'boolean'},exact:{type:'boolean'},'check-pins':{type:'boolean'}}});
     const result = await inventory(await fs.readFile(values.scope),decode(await fs.readFile(values.locations)),
-      {requireAll:values['require-all'],exact:values.exact});
+      {requireAll:values['require-all'],exact:values.exact,checkPins:values['check-pins']});
     await fs.writeFile(values.out,JSON.stringify(result),{flag:'wx',mode:0o600});
     console.log(JSON.stringify({entries:result.entries.length,scope:result.scope}));
   } catch {
